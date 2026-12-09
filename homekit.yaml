@@ -21,6 +21,8 @@
       - binary_sensor.haushaltshilfe_anwesend
       - binary_sensor.gast_im_haus
       - binary_sensor.manuelle_bedienung_aktiv
+      - sensor.wifi_smart_switch_temperature
+      - sensor.wifi_smart_switch_humidity
       - sensor.sonoff_snzb_02wd_temperatur_eingangsbereich
       - sensor.sonoff_snzb_02wd_feuchte_korrigiert
       - script.auto_jalousien
@@ -59,6 +61,12 @@
       - switch.verstarker_extra_bass_2
       - switch.verstarker_party_mode
       - switch.verstarker_pure_direct
+
+  entity_config:
+    sensor.wifi_smart_switch_temperature:
+      name: Garagentemperatur
+    sensor.wifi_smart_switch_humidity:
+      name: Garagenluftfeuchte
 
 - name: Fernseher
   port: 21067
