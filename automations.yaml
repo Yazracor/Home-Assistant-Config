@@ -19,231 +19,6 @@
           stderr: {{ git_snapshot.stderr | default('') }}
           stdout: {{ git_snapshot.stdout | default('') }}
   mode: single
-- id: sonoff_snzb_02wd_humidity_offset_on_report
-  alias: Sonoff SNZB-02WD Feuchte-Offset bei Sensor-Report schreiben
-  description: Versucht den Geräte-Offset direkt nach einem neuen Messwert zu schreiben, wenn der Sensor kurz erreichbar sein könnte.
-  triggers:
-  - trigger: state
-    entity_id:
-    - sensor.sonoff_snzb_02wd_humidity
-    - sensor.sonoff_snzb_02wd_temperature
-  conditions:
-  - condition: template
-    value_template: >-
-      {{
-        trigger.to_state is not none
-        and trigger.to_state.state not in ['unknown', 'unavailable']
-        and (states('number.sonoff_snzb_02wd_humidity_offset') | float(999) - 4.5) | abs > 0.05
-      }}
-  actions:
-  - action: number.set_value
-    continue_on_error: true
-    target:
-      entity_id: number.sonoff_snzb_02wd_humidity_offset
-    data:
-      value: 4.5
-  mode: single
-- id: '1780071059264'
-  alias: Garage TTK Entfeuchter an
-  description: Schaltet den TTK 75 Eco nach 10 Minuten ueber 58 Prozent ein, solange es warm genug ist.
-  triggers:
-  - type: humidity
-    device_id: 93c766f0890f4945e595ada307cdd6be
-    entity_id: 40beacf828453f91eabae791ad7f8989
-    domain: sensor
-    trigger: device
-    above: 58
-    for:
-      hours: 0
-      minutes: 10
-      seconds: 0
-  - trigger: numeric_state
-    entity_id: sensor.wifi_smart_switch_temperature
-    above: 5.5
-    for:
-      hours: 0
-      minutes: 10
-      seconds: 0
-  - trigger: time_pattern
-    minutes: "/5"
-  conditions:
-  - condition: state
-    entity_id: binary_sensor.garage_feuchte_ueber_58
-    state: "on"
-    for:
-      hours: 0
-      minutes: 10
-      seconds: 0
-  - condition: numeric_state
-    entity_id: sensor.wifi_smart_switch_temperature
-    above: 5.5
-  actions:
-  - action: switch.turn_on
-    metadata: {}
-    target:
-      entity_id: switch.entfeuchter
-    data: {}
-  mode: single
-- id: '1780071226885'
-  alias: Garage TTK Entfeuchter aus
-  description: Schaltet den TTK 75 Eco bei Ziel-Feuchte oder unter 5 Grad ab.
-  triggers:
-  - trigger: state
-    entity_id: binary_sensor.garage_feuchte_unter_55
-    to: "on"
-  - trigger: state
-    entity_id: binary_sensor.garage_temperatur_unter_5
-    to: "on"
-    for:
-      hours: 0
-      minutes: 5
-      seconds: 0
-  - trigger: time_pattern
-    minutes: "/5"
-  conditions:
-  - condition: state
-    entity_id: switch.entfeuchter
-    state: "on"
-  - condition: or
-    conditions:
-    - condition: state
-      entity_id: binary_sensor.garage_feuchte_unter_55
-      state: "on"
-    - condition: state
-      entity_id: binary_sensor.garage_temperatur_unter_5
-      state: "on"
-      for:
-        hours: 0
-        minutes: 5
-        seconds: 0
-  actions:
-  - action: switch.turn_off
-    metadata: {}
-    target:
-      entity_id: switch.entfeuchter
-    data: {}
-  mode: single
-- id: garage_ttr_entfeuchter_boost_an
-  alias: Garage TTR Entfeuchter Boost an
-  description: Schaltet den TTR 57 nach 30 Minuten ueber 60 Prozent bei laufendem TTK oder bei TTK-Ausfall bzw. kalter Garage zu.
-  triggers:
-  - trigger: state
-    entity_id: switch.entfeuchter
-    to: "on"
-  - trigger: state
-    entity_id: binary_sensor.garage_ttk_leistung_unter_100
-    to: "on"
-    for:
-      minutes: 10
-  - trigger: state
-    entity_id: binary_sensor.garage_feuchte_ueber_60
-    to: "on"
-    for:
-      minutes: 30
-  - trigger: numeric_state
-    entity_id: sensor.wifi_smart_switch_temperature
-    below: 5
-    for:
-      minutes: 5
-  - trigger: time_pattern
-    minutes: "/5"
-  conditions:
-  - condition: state
-    entity_id: switch.ttr_57_entfeuchter
-    state: "off"
-  - condition: or
-    conditions:
-    - condition: and
-      conditions:
-      - condition: state
-        entity_id: switch.entfeuchter
-        state: "on"
-      - condition: state
-        entity_id: binary_sensor.garage_feuchte_ueber_60
-        state: "on"
-        for:
-          minutes: 30
-    - condition: and
-      conditions:
-      - condition: state
-        entity_id: switch.entfeuchter
-        state: "on"
-        for:
-          minutes: 45
-      - condition: state
-        entity_id: binary_sensor.garage_feuchte_ueber_60
-        state: "on"
-        for:
-          minutes: 10
-      - condition: state
-        entity_id: binary_sensor.garage_ttk_leistung_unter_100
-        state: "on"
-        for:
-          minutes: 10
-    - condition: and
-      conditions:
-      - condition: state
-        entity_id: binary_sensor.garage_temperatur_unter_5
-        state: "on"
-        for:
-          minutes: 5
-      - condition: state
-        entity_id: binary_sensor.garage_feuchte_ueber_60
-        state: "on"
-        for:
-          minutes: 10
-  actions:
-  - action: switch.turn_on
-    target:
-      entity_id: switch.ttr_57_entfeuchter
-  mode: single
-
-- id: garage_ttr_entfeuchter_boost_aus
-  alias: Garage TTR Entfeuchter Boost aus
-  description: Schaltet den TTR 57 nach 45 Minuten durchgehend bei hoechstens 58 Prozent ab.
-  triggers:
-  - trigger: state
-    entity_id: binary_sensor.garage_feuchte_unter_58
-    to: "on"
-    for:
-      minutes: 45
-  - trigger: time_pattern
-    minutes: "/5"
-  conditions:
-  - condition: state
-    entity_id: switch.ttr_57_entfeuchter
-    state: "on"
-  - condition: state
-    entity_id: binary_sensor.garage_feuchte_unter_58
-    state: "on"
-    for:
-      minutes: 45
-  actions:
-  - action: switch.turn_off
-    target:
-      entity_id: switch.ttr_57_entfeuchter
-  mode: single
-
-- id: garage_entfeuchter_boost_startfeuchte_merken
-  alias: Garage Entfeuchter Boost Startfeuchte merken
-  description: Merkt die Startfeuchte der aktuellen durchgehend feuchten Phase mit beiden Entfeuchtern; Warnungen verwenden das rollende Stundenfenster.
-  triggers:
-  - trigger: state
-    entity_id: sensor.garage_entfeuchtung_verlauf
-  conditions:
-  - condition: template
-    value_template: >-
-      {{ trigger.to_state is not none and trigger.to_state.attributes.get('boost_since') is not none
-        and (trigger.from_state is none
-          or trigger.from_state.attributes.get('boost_since') != trigger.to_state.attributes.get('boost_since')) }}
-  actions:
-  - action: input_number.set_value
-    target:
-      entity_id: input_number.garage_entfeuchtung_boost_startfeuchte
-    data:
-      value: "{{ trigger.to_state.attributes.boost_start_humidity }}"
-  mode: single
-
 - id: garage_entfeuchter_ohne_leistung_warnung
   alias: Garage Entfeuchter ohne Leistung Warnung
   description: Meldet eingeschaltete Entfeuchter nach 10 Minuten ohne relevante Leistung. Nur beim TTR wird die 30-minuetige Sicherheitspause nach acht Stunden gemessenem Betrieb ausgenommen; die Leistungsueberwachung beruecksichtigt Zeit- und Messtoleranzen.
@@ -351,26 +126,6 @@
           milliseconds: 0
 
   mode: single
-- id: garage_entfeuchter_startfeuchte_merker
-  alias: Garage Entfeuchter Startfeuchte merken
-  description: Merkt die Startfeuchte jeder neuen durchgehend feuchten Entfeuchtungsphase; Warnungen verwenden das rollende Dreistundenfenster.
-  triggers:
-  - trigger: state
-    entity_id: sensor.garage_entfeuchtung_verlauf
-  conditions:
-  - condition: template
-    value_template: >-
-      {{ trigger.to_state is not none and trigger.to_state.attributes.get('high_since') is not none
-        and (trigger.from_state is none
-          or trigger.from_state.attributes.get('high_since') != trigger.to_state.attributes.get('high_since')) }}
-  actions:
-  - action: input_number.set_value
-    target:
-      entity_id: input_number.garage_entfeuchtung_startfeuchte
-    data:
-      value: "{{ trigger.to_state.attributes.phase_start_humidity }}"
-  mode: single
-
 - id: garage_entfeuchter_trocknet_nicht_genug
   alias: Garage Entfeuchter trocknet nicht genug
   description: Warnt einmalig nach drei Stunden durchgehend ueber 60 Prozent mit weniger als drei Prozentpunkten Rueckgang vom Hoechstwert des aktuellen Dreistundenfensters.
@@ -935,11 +690,11 @@
         hvac_mode: cool
   mode: single
 - id: garage_bei_praesenz_licht_und_steckdosen_ein
-  alias: Garage bei Präsenz Licht und Steckdosen ein
-  description: Schaltet beim Wechsel von keiner zu erkannter Präsenz das Garagenlicht sowie die Steckdosen für Werkbanklicht und Heizung ein.
+  alias: Garage bei Präsenz KNX-Licht ein
+  description: Steuert das KNX-Garagenlicht anhand der Präsenzmeldung vom Pi.
   triggers:
   - trigger: state
-    entity_id: binary_sensor.garage_prasenz
+    entity_id: binary_sensor.garage_praesenz_vom_pi
     from: 'off'
     to: 'on'
   conditions: []
@@ -948,46 +703,29 @@
     continue_on_error: true
     target:
       entity_id: light.aussenbereich_garage_licht
-  - action: switch.turn_on
-    continue_on_error: true
-    target:
-      entity_id: switch.garage_licht_werkbank
-  - action: switch.turn_on
-    target:
-      entity_id: switch.garage_heizung
   mode: single
 - id: garage_ohne_praesenz_heizung_und_licht_aus
-  alias: Garage ohne Präsenz Heizung und Licht aus
-  description: Schaltet nach fünf Minuten ohne Präsenz die Heizung sowie Garagenlicht und Werkbanklicht aus.
+  alias: Garage ohne Präsenz KNX-Licht aus
+  description: Steuert das KNX-Garagenlicht anhand der Präsenzmeldung vom Pi.
   triggers:
   - trigger: state
-    entity_id: binary_sensor.garage_prasenz
+    entity_id: binary_sensor.garage_praesenz_vom_pi
     to: 'off'
     for:
       minutes: 5
   conditions: []
   actions:
-  - action: switch.turn_off
-    continue_on_error: true
-    target:
-      entity_id: switch.garage_heizung
   - action: light.turn_off
     continue_on_error: true
     target:
       entity_id: light.aussenbereich_garage_licht
-  - action: switch.turn_off
-    target:
-      entity_id: switch.garage_licht_werkbank
   mode: single
 - id: '1781723252042'
   alias: Garagenlicht Zigbee
   description: ''
   triggers:
-  - device_id: dac40d5456ce0e3abaed830022c059a6
-    domain: zha
-    type: remote_button_short_press
-    subtype: button
-    trigger: device
+  - trigger: event
+    event_type: garage_lichttaster_kurz
   conditions: []
   actions:
   - action: light.toggle

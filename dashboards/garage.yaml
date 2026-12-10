@@ -24,7 +24,7 @@ sections:
           confirmation:
             text: Garagentor per Impuls bewegen oder stoppen?
       - type: tile
-        entity: binary_sensor.garage_prasenz
+        entity: binary_sensor.garage_praesenz_vom_pi
         name: Präsenz
       - type: tile
         entity: light.aussenbereich_garage_licht
@@ -133,7 +133,7 @@ sections:
         entities:
           - entity: binary_sensor.aussenbereich_garage_garagentor_status
             name: Tor offen
-          - entity: binary_sensor.garage_prasenz
+          - entity: binary_sensor.garage_praesenz_vom_pi
             name: Präsenz
           - entity: switch.entfeuchter
             name: TTK

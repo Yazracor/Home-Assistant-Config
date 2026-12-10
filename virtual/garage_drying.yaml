@@ -129,10 +129,10 @@ template:
         state_class: measurement
         unit_of_measurement: "°C"
         availability: >-
-          {{ states('sensor.sonoff_snzb_02wd_temperature') not in ['unknown', 'unavailable'] }}
-        state: "{{ states('sensor.sonoff_snzb_02wd_temperature') | float | round(1) }}"
+          {{ states('sensor.garage_aussen_temperatur_vom_pi') not in ['unknown', 'unavailable'] }}
+        state: "{{ states('sensor.garage_aussen_temperatur_vom_pi') | float | round(1) }}"
         attributes:
-          source: sensor.sonoff_snzb_02wd_temperature
+          source: sensor.garage_aussen_temperatur_vom_pi
 
       - name: "Garage Aussenluft Feuchte bei Garagentemperatur"
         unique_id: garage_outside_air_humidity_at_garage_temperature
@@ -159,8 +159,8 @@ template:
         id: sample
       - trigger: state
         entity_id:
-          - sensor.sonoff_snzb_02wd_humidity
-          - sensor.sonoff_snzb_02wd_temperature
+          - sensor.garage_aussen_feuchte_vom_pi
+          - sensor.garage_aussen_temperatur_vom_pi
         to: null
         id: source
       - trigger: homeassistant
@@ -178,8 +178,8 @@ template:
         {{ (humidity_correction | as_function)(
           state_attr('sensor.sonoff_snzb_02wd_feuchte_korrigiert', 'samples'),
           reset, trigger.id == 'sample', as_timestamp(now()),
-          states('sensor.sonoff_snzb_02wd_temperature'),
-          states('sensor.sonoff_snzb_02wd_humidity')) }}
+          states('sensor.garage_aussen_temperatur_vom_pi'),
+          states('sensor.garage_aussen_feuchte_vom_pi')) }}
     sensor:
       - name: "Sonoff SNZB-02WD Feuchte korrigiert"
         unique_id: sonoff_snzb_02wd_humidity_corrected
@@ -189,8 +189,8 @@ template:
         availability: "{{ correction.value is not none }}"
         state: "{{ correction.value }}"
         attributes:
-          raw_value: "{{ states('sensor.sonoff_snzb_02wd_humidity') }}"
-          raw_temperature: "{{ states('sensor.sonoff_snzb_02wd_temperature') }}"
+          raw_value: "{{ states('sensor.garage_aussen_feuchte_vom_pi') }}"
+          raw_temperature: "{{ states('sensor.garage_aussen_temperatur_vom_pi') }}"
           correction_mode: "{{ correction.mode }}"
           humidity_change_per_hour: "{{ correction.humidity_rate }}"
           temperature_change_per_hour: "{{ correction.temperature_rate }}"

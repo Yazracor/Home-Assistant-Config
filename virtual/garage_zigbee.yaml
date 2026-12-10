@@ -1,0 +1,66 @@
+automation:
+  - id: garage_zigbee_vom_pi_empfangen
+    alias: Garage Zigbee vom Pi empfangen
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret garage_zigbee_webhook
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - choose:
+          - conditions: "{{ trigger.json is mapping and trigger.json.art == 'status' }}"
+            sequence:
+              - event: garage_zigbee_messung
+                event_data:
+                  temperatur: "{{ trigger.json.temperatur }}"
+                  feuchte: "{{ trigger.json.feuchte }}"
+                  praesenz: "{{ trigger.json.praesenz }}"
+          - conditions: "{{ trigger.json is mapping and trigger.json.art == 'tastendruck' }}"
+            sequence:
+              - event: garage_lichttaster_kurz
+    mode: queued
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: garage_zigbee_messung
+    sensor:
+      - name: Garage Zigbee Empfang
+        unique_id: garage_zigbee_empfang
+        default_entity_id: sensor.garage_zigbee_empfang
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+        attributes:
+          temperatur: "{{ trigger.event.data.temperatur }}"
+          feuchte: "{{ trigger.event.data.feuchte }}"
+          praesenz: "{{ trigger.event.data.praesenz }}"
+  - sensor:
+      - name: Garage Außen Temperatur vom Pi
+        unique_id: garage_aussen_temperatur_vom_pi
+        default_entity_id: sensor.garage_aussen_temperatur_vom_pi
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ as_timestamp(now()) - as_timestamp(states('sensor.garage_zigbee_empfang'), 0) < 180
+             and is_number(state_attr('sensor.garage_zigbee_empfang', 'temperatur')) }}
+        state: "{{ state_attr('sensor.garage_zigbee_empfang', 'temperatur') }}"
+      - name: Garage Außen Feuchte vom Pi
+        unique_id: garage_aussen_feuchte_vom_pi
+        default_entity_id: sensor.garage_aussen_feuchte_vom_pi
+        device_class: humidity
+        state_class: measurement
+        unit_of_measurement: "%"
+        availability: >-
+          {{ as_timestamp(now()) - as_timestamp(states('sensor.garage_zigbee_empfang'), 0) < 180
+             and is_number(state_attr('sensor.garage_zigbee_empfang', 'feuchte')) }}
+        state: "{{ state_attr('sensor.garage_zigbee_empfang', 'feuchte') }}"
+    binary_sensor:
+      - name: Garage Präsenz vom Pi
+        unique_id: garage_praesenz_vom_pi
+        default_entity_id: binary_sensor.garage_praesenz_vom_pi
+        device_class: occupancy
+        availability: >-
+          {{ as_timestamp(now()) - as_timestamp(states('sensor.garage_zigbee_empfang'), 0) < 180
+             and state_attr('sensor.garage_zigbee_empfang', 'praesenz') in ['on','off'] }}
+        state: "{{ state_attr('sensor.garage_zigbee_empfang', 'praesenz') == 'on' }}"
