@@ -691,35 +691,85 @@
   mode: single
 - id: garage_bei_praesenz_licht_und_steckdosen_ein
   alias: Garage bei Präsenz KNX-Licht ein
-  description: Steuert das KNX-Garagenlicht anhand der Präsenzmeldung vom Pi.
+  description: Hält das Innenlicht bei Präsenz auch über das Ende der KNX-Torzeit hinaus an.
   triggers:
   - trigger: state
     entity_id: binary_sensor.garage_praesenz_vom_pi
-    from: 'off'
     to: 'on'
-  conditions: []
-  actions:
-  - action: light.turn_on
-    continue_on_error: true
-    target:
-      entity_id: light.aussenbereich_garage_licht
-  mode: single
-- id: garage_ohne_praesenz_heizung_und_licht_aus
-  alias: Garage ohne Präsenz KNX-Licht aus
-  description: Steuert das KNX-Garagenlicht anhand der Präsenzmeldung vom Pi.
-  triggers:
-  - trigger: state
+  - trigger: knx.telegram
+    destination: "2/3/0"
+    outgoing: false
+    group_value_read: false
+    group_value_response: false
+    id: torzeit
+  conditions:
+  - condition: state
     entity_id: binary_sensor.garage_praesenz_vom_pi
-    to: 'off'
-    for:
-      minutes: 5
-  conditions: []
+    state: 'on'
+  - condition: template
+    value_template: "{{ trigger.id != 'torzeit' or trigger.payload == 1 }}"
   actions:
-  - action: light.turn_off
-    continue_on_error: true
-    target:
-      entity_id: light.aussenbereich_garage_licht
+  # Auch bei bereits leuchtendem Ausgang muss der Aktor das Dauer-EIN erhalten.
+  - action: knx.send
+    data:
+      address: "2/3/11"
+      payload: 1
   mode: single
+- id: garage_knx_lichttaster_steckdosen
+  alias: Garage KNX-Lichttaster Steckdosen
+  description: Schaltet Werkbanklicht und Heizung mit dem unteren Garagentaster.
+  triggers:
+  - trigger: knx.telegram
+    destination: "2/3/11"
+    outgoing: false
+    group_value_read: false
+    group_value_response: false
+  conditions:
+  - condition: template
+    value_template: "{{ trigger.payload in [0, 1] }}"
+  actions:
+  - action: "{{ 'switch.turn_on' if trigger.payload == 1 else 'switch.turn_off' }}"
+    target:
+      entity_id:
+      - switch.garage_licht_werkbank
+      - switch.garage_heizung
+  mode: queued
+- id: garage_ohne_praesenz_heizung_und_licht_aus
+  alias: Garage ohne Präsenz Licht und Steckdosen aus
+  description: Beendet Dauerlicht und Steckdosenbetrieb auch bei manuellem Einschalten in der leeren Garage.
+  triggers:
+  - trigger: template
+    value_template: &garage_leer_mit_verbraucher >-
+      {{ is_state('binary_sensor.garage_praesenz_vom_pi', 'off')
+         and (is_state('light.aussenbereich_garage_licht', 'on')
+              or is_state('switch.garage_licht_werkbank', 'on')
+              or is_state('switch.garage_heizung', 'on')) }}
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: automation_reloaded
+  conditions:
+  - condition: template
+    value_template: *garage_leer_mit_verbraucher
+  actions:
+  - delay: "00:05:00"
+  - condition: state
+    entity_id: binary_sensor.garage_praesenz_vom_pi
+    state: 'off'
+    for: "00:05:00"
+  - condition: template
+    value_template: *garage_leer_mit_verbraucher
+  - action: knx.send
+    data:
+      address: "2/3/11"
+      payload: 0
+    continue_on_error: true
+  - action: switch.turn_off
+    target:
+      entity_id:
+      - switch.garage_licht_werkbank
+      - switch.garage_heizung
+  mode: restart
 - id: '1781723252042'
   alias: Garagenlicht Zigbee
   description: ''
