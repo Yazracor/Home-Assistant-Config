@@ -715,25 +715,6 @@
       address: "2/3/11"
       payload: 1
   mode: single
-- id: garage_knx_lichttaster_steckdosen
-  alias: Garage KNX-Lichttaster Steckdosen
-  description: Schaltet Werkbanklicht und Heizung mit dem unteren Garagentaster.
-  triggers:
-  - trigger: knx.telegram
-    destination: "2/3/11"
-    outgoing: false
-    group_value_read: false
-    group_value_response: false
-  conditions:
-  - condition: template
-    value_template: "{{ trigger.payload in [0, 1] }}"
-  actions:
-  - action: "{{ 'switch.turn_on' if trigger.payload == 1 else 'switch.turn_off' }}"
-    target:
-      entity_id:
-      - switch.garage_licht_werkbank
-      - switch.garage_heizung
-  mode: queued
 - id: garage_ohne_praesenz_heizung_und_licht_aus
   alias: Garage ohne Präsenz Licht und Steckdosen aus
   description: Beendet Dauerlicht und Steckdosenbetrieb auch bei manuellem Einschalten in der leeren Garage.
@@ -772,18 +753,28 @@
   mode: restart
 - id: '1781723252042'
   alias: Garagenlicht Zigbee
-  description: ''
+  description: Schaltet Innenlicht, Werkbanklicht und Heizung gemeinsam anhand der KNX-Lichtrückmeldung.
   triggers:
   - trigger: event
     event_type: garage_lichttaster_kurz
-  conditions: []
   actions:
-  - action: light.toggle
-    metadata: {}
+  - variables:
+      lichtzustand: "{{ states('light.aussenbereich_garage_licht') }}"
+  - condition: template
+    value_template: "{{ lichtzustand in ['on', 'off'] }}"
+  - action: knx.send
+    data:
+      address: "2/3/11"
+      payload: "{{ 1 if lichtzustand == 'off' else 0 }}"
+  - action: "{{ 'switch.turn_on' if lichtzustand == 'off' else 'switch.turn_off' }}"
     target:
-      entity_id: light.aussenbereich_garage_licht
-    data: {}
-  mode: single
+      entity_id:
+      - switch.garage_licht_werkbank
+      - switch.garage_heizung
+  # Ein zweiter kurzer Druck soll die Rückmeldung des ersten verwenden.
+  - wait_template: "{{ is_state('light.aussenbereich_garage_licht', 'on' if lichtzustand == 'off' else 'off') }}"
+    timeout: "00:00:02"
+  mode: queued
 - id: radius_sso_ip_matching_failed
   alias: RADIUS SSO IP-Zuordnung fehlgeschlagen
   description: >-
