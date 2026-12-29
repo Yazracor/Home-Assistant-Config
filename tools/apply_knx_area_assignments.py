@@ -391,8 +391,11 @@ def apply_devices(storage: Path, device_area: dict[str, str | None], device_name
             d['area_id'] = area
             d['modified_at'] = t
             area_changed += 1
+        # An omitted device_name keeps the override. An explicit none clears it.
         name = device_name.get(device_id)
-        if name and d.get('name_by_user') != name:
+        if name == 'none':
+            name = None
+        if device_id in device_name and d.get('name_by_user') != name:
             d['name_by_user'] = name
             d['modified_at'] = t
             name_changed += 1

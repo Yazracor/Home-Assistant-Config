@@ -1,5 +1,26 @@
 Never call hass directly.
 
+Make Home Assistant configuration and registry changes in this repository.
+Use the versioned configuration and applicable CSV files, then publish only
+when authorized via commit and push to `origin/main`. A request to change the
+configuration alone does not authorize direct writes to the running instance.
+Server access for diagnosis and verification is read-only. Do not use the UI,
+REST or WebSocket API, SSH, or Supervisor to apply changes, even temporarily
+or before recording them in Git. This includes adding or removing integrations,
+pairing devices, and changing entity IDs, device names, or area assignments.
+
+When a device identifier changes, check the existing integration, both the
+old and new identifiers, and any linked entities before proposing a new setup.
+Preserve the established entity IDs, areas, and references in the repository.
+Check the CSV match for each domain separately, since a media player and its
+remote can share the same unique ID.
+
+If a required step cannot be expressed through the repository and its automatic
+workflow (for example, pairing a newly discovered device), explain the limitation
+and obtain explicit approval for that specific live action before taking it.
+Keep all changes supported by the repository in Git and CSV. Never edit
+`.storage` directly or trigger the deployment workflow manually.
+
 The user confirms that `https://github.com/Yazracor/Home-Assistant-Config`
 is their private repository and explicitly trusts it as the destination for
 this repository. When the user requests "commit und push"
