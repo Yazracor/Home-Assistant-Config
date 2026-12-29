@@ -78,10 +78,37 @@ automatisch mit `apk add --no-cache python3`. Das kann mit
 
 Der Installer setzt außerdem `git config pull.rebase false`, damit der
 `post-merge`-Hook nach einem Pull läuft, und `git config merge.autoEdit false`,
-damit Git für automatische Merge-Commits keinen Editor öffnet. Wenn Änderungen
-auf der Home-Assistant-Instanz entstehen, zum Beispiel über die UI in
-`automations.yaml`, sollen nur die passenden Konfigurationsdateien committed
-werden. Laufzeitdaten, Caches und lokale Zustände bleiben außerhalb von Git.
+damit Git für automatische Merge-Commits keinen Editor öffnet. Der Hook plant
+den CSV-Lauf nur im HA-Checkout unter `/config`. Ein Pull am Arbeitsplatz
+startet keinen CSV-Lauf.
+
+## Änderungen vom HA-Server zurück nach Git
+
+Zur vollen und halben Stunde startet die Automation
+`git_snapshot_after_ui_changes` über `shell_command.git_snapshot` das Skript
+`git-snapshot.sh`. Es veröffentlicht neue, geänderte und entfernte
+Konfigurationsdateien auf `origin/main` im privaten Repository
+`Yazracor/Home-Assistant-Config`. Dazu gehören UI-Änderungen an Automationen,
+Skripten und Szenen, YAML-Dashboards sowie Marketplace-Updates und
+Deinstallationen unter `custom_components/`. Vor der nächsten lokalen
+Bearbeitung daher den Stand von `origin/main` prüfen.
+
+`tools/git_snapshot.py` legt die Konfigurationspfade fest. Ausschlüsse stehen
+in `.gitignore` und werden auch für früher aufgenommene Dateien berücksichtigt.
+Datenbank, Zugangsdaten, `.storage` und andere Laufzeitdaten bleiben beim
+Server. In `.storage` gespeicherte UI-Einstellungen gelangen damit nicht nach
+Git. Für die lokale Analyse dient `./hostpull`.
+
+Während der CSV-Verarbeitung wartet der Snapshot bis zum nächsten Termin.
+Bei vorgemerkten Änderungen, Konflikten oder auseinanderlaufenden Commits
+stoppt er und die bestehende HA-Automation meldet den Fehler. Der Snapshot
+führt weder Pull noch Merge oder Force-Push aus. Scheitert ein Push, merkt
+sich Git den ausstehenden Snapshot in `.git/ha-snapshot.pending`. Der nächste
+Lauf wiederholt nur diesen Push, wenn Server und Gegenstelle noch passen.
+Der Git-Zugang von HA Core muss Schreibrechte auf das Repository haben.
+
+Der Offline-Test `python3 -B tools/tests/test_git_snapshot.py` verwendet
+ausschließlich temporäre lokale Repositories.
 
 ## Lokaler Pull von Laufzeitdaten und Datenbank-Snapshot
 

@@ -5,6 +5,11 @@ PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/bin:/config:${PATH:-}"
 export PATH
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+# The same hooks are installed on the workstation. Only the HA checkout deploys.
+if [ ! "$repo_root" -ef /config ]; then
+  exit 0
+fi
+
 log_file="$repo_root/.git/hooks/post-merge.log"
 marker_file="$repo_root/.pending_knx_area_assignment"
 runner="$repo_root/devscripts/apply-pending-knx-area-assignments.sh"

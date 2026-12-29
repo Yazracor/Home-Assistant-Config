@@ -14,12 +14,19 @@ known_devices.yaml
 *.yaml~
 
 # Home Assistant runtime files
+.HA_VERSION
 home-assistant.log*
 home-assistant_v2.db*
 .ha_run.lock
 zigbee.db*
 
 # Home Assistant host-local runtime, cache, credentials, and generated media
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
 .cloud/
 .cache/
 tts/
