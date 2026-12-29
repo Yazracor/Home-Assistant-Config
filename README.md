@@ -105,7 +105,10 @@ stoppt er und die bestehende HA-Automation meldet den Fehler. Der Snapshot
 führt weder Pull noch Merge oder Force-Push aus. Scheitert ein Push, merkt
 sich Git den ausstehenden Snapshot in `.git/ha-snapshot.pending`. Der nächste
 Lauf wiederholt nur diesen Push, wenn Server und Gegenstelle noch passen.
-Der Git-Zugang von HA Core muss Schreibrechte auf das Repository haben.
+Der Snapshot verwendet im HA-Core-Container die bisherige Deploy-Identität
+des HA-Git-Dienstes. Sie benötigt Schreibrechte auf dieses Repository.
+Die SSH-Optionen gelten nur für diesen Aufruf. Das Skript verändert weder
+Schlüssel noch die Liste bekannter Hosts.
 
 Der Offline-Test `python3 -B tools/tests/test_git_snapshot.py` verwendet
 ausschließlich temporäre lokale Repositories.
