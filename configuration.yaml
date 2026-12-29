@@ -14,7 +14,6 @@ frontend:
 
 # Zusatz-Dashboard; die vorhandene Standardansicht und UI-Dashboards bleiben bestehen.
 lovelace:
-  mode: storage
   dashboards:
     mein-zuhause:
       mode: yaml
