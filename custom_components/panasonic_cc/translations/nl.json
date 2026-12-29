@@ -14,7 +14,7 @@
           "energy_fetch_interval": "Energieophalinginterval (seconden)"
         }
       },
-      "reconfigure_confirm": {
+      "reconfigure": {
         "title": "Panasonic Comfort Cloud opnieuw configureren",
         "description": "Voer uw Panasonic ID en wachtwoord in om opnieuw te authenticeren",
         "data": {
@@ -124,10 +124,13 @@
         "name": "Verbindingsstatus",
         "state": {
           "connected": "Verbonden",
-          "degraded": "Verslechterd",
+          "degraded": "Verstoord",
           "disconnected": "Verbroken",
           "authentication_error": "Authenticatiefout"
         }
+      },
+      "water_pressure": {
+        "name": "Waterdruk"
       }
     }
   },

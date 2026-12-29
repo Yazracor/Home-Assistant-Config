@@ -10,15 +10,37 @@
           "enable_daily_energy_sensor": "Enable daily energy sensors",
           "force_enable_nanoe": "Enable Nanoe switch for all devices",
           "use_panasonic_preset_names": "Use 'Quiet' and 'Powerful' instead of 'Eco' and 'Boost' Presets",
+          "auto_power_on": "Automatically power on device when changing settings",
           "device_fetch_interval": "Device fetch interval (seconds)",
           "energy_fetch_interval": "Energy fetch interval (seconds)"
         }
       },
-      "reconfigure_confirm": {
+      "reconfigure": {
         "title": "Reconfigure Panasonic Comfort Cloud",
         "description": "Enter your Panasonic ID and password to re-authenticate",
         "data": {
           "username": "Panasonic ID",
+          "password": "Password"
+        }
+      },
+      "otp": {
+        "title": "Two-factor authentication",
+        "description": "Your account requires a verification code. Enter the one-time code from your authenticator app.",
+        "data": {
+          "otp_code": "Verification code"
+        }
+      },
+      "agreements": {
+        "title": "Updated Panasonic agreements",
+        "description": "Panasonic has updated its terms and/or policies and requires you to accept them before continuing:\n\n{agreements}",
+        "data": {
+          "accept_agreements": "I have read and accept the agreements above"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Panasonic Comfort Cloud",
+        "description": "Enter the current password for {username} to re-authenticate.",
+        "data": {
           "password": "Password"
         }
       }
@@ -27,13 +49,16 @@
       "no_devices": "No devices found. Please check your account and CFC app and try again.",
       "device_timeout": "Timeout connecting to the API.",
       "device_fail": "Unexpected error connecting to the API.",
-      "invalid_user_password": "Invalid Panasonic ID or password."
+      "invalid_user_password": "Invalid Panasonic ID or password.",
+      "invalid_otp": "Invalid verification code. Please try again.",
+      "agreements_not_accepted": "You must accept the agreements to continue."
     },
     "abort": {
       "device_timeout": "Timeout connecting to the device.",
       "device_fail": "Unexpected error creating device.",
       "already_configured": "Device is already configured",
-      "reauth_successful": "Re-authentication successful."
+      "reauth_successful": "Re-authentication successful.",
+      "reconfigure_successful": "Re-configuration was successful."
     }
   },
   "options": {
@@ -44,6 +69,7 @@
           "enable_daily_energy_sensor": "Enable daily energy sensors (requires restart)",
           "force_enable_nanoe": "Enable Nanoe switch for all devices (requires restart)",
           "use_panasonic_preset_names": "Use 'Quiet' and 'Powerful' instead of 'Eco' and 'Boost' Presets (requires restart)",
+          "auto_power_on": "Automatically power on device when changing settings (requires restart)",
           "device_fetch_interval": "Device fetch interval (seconds)",
           "energy_fetch_interval": "Energy fetch interval (seconds)"
         }
@@ -51,6 +77,20 @@
     }
   },
   "entity": {
+    "switch": {
+      "fireplace": {
+        "name": "Fireplace"
+      },
+      "inside_cleaning": {
+        "name": "Inside Cleaning"
+      },
+      "nanoe_stand_alone": {
+        "name": "nanoe Stand-alone"
+      },
+      "clothes_drying": {
+        "name": "Clothes Drying"
+      }
+    },
     "climate": {
       "climate": {
         "state_attributes": {
@@ -117,6 +157,14 @@
           "Down": "Bottom",
           "Swing": "Swing"
         }
+      },
+      "dhw_operation_mode": {
+        "name": "DHW Operation Mode",
+        "state": {
+          "heat_pump": "Heat pump",
+          "heater_only": "Heater only",
+          "auto": "Auto"
+        }
       }
     }
   },
@@ -132,6 +180,66 @@
             "swing_mode": {
                 "name": "Swing mode",
                 "description": "New horizontal swing mode."
+            }
+        }
+    },
+    "set_weekly_timer_day": {
+        "name": "Set weekly timer day",
+        "description": "Replace the patterns of one or more days of an air conditioner's weekly timer. Saving also turns the weekly timer on unless enabled is false, like the Comfort Cloud app does.",
+        "fields": {
+            "weekdays": {
+                "name": "Weekdays",
+                "description": "Days to replace (monday ... sunday)."
+            },
+            "patterns": {
+                "name": "Patterns",
+                "description": "Up to 6 patterns, each with start_time (HH:MM) and optionally power (on/off), mode (auto/dry/cool/heat/fan, or nanoe_stand_alone/clothes_drying on units that have them), temperature and fan_speed (auto/low/low_mid/mid/high_mid/high). An empty list clears the days. Uses the same shape as the schedule attribute of the weekly timer switch."
+            },
+            "enabled": {
+                "name": "Enabled",
+                "description": "Whether the weekly timer should be on after saving."
+            }
+        }
+    },
+    "set_aquarea_weekly_timer_day": {
+        "name": "Set Aquarea weekly timer day",
+        "description": "Replace the patterns of one or more days of an Aquarea heat pump's weekly timer. Saving also turns the weekly timer on unless enabled is false, like the Comfort Cloud app does.",
+        "fields": {
+            "weekdays": {
+                "name": "Weekdays",
+                "description": "Days to replace (monday ... sunday)."
+            },
+            "patterns": {
+                "name": "Patterns",
+                "description": "Up to 6 patterns, each with start_time (HH:MM) and optionally mode (heat/cool/auto), zone1/zone2 (on/off) with zone1_heat/zone1_cool/zone2_heat/zone2_cool setpoints, and tank (on/off) with tank_temperature. Leave out zones or the tank the unit doesn't have. An empty list clears the days. Uses the same shape as the schedule attribute of the weekly timer switch."
+            },
+            "enabled": {
+                "name": "Enabled",
+                "description": "Whether the weekly timer should be on after saving."
+            }
+        }
+    },
+    "apply_aquarea_favorite_schedule": {
+        "name": "Apply Aquarea favorite schedule",
+        "description": "Replace an Aquarea unit's whole weekly timer with one of the favorite schedules saved in the Comfort Cloud app. The names are listed in the favorites attribute of the weekly timer switch. Saving also turns the weekly timer on unless enabled is false, like the app does.",
+        "fields": {
+            "name": {
+                "name": "Name",
+                "description": "Name of the favorite schedule, as saved in the app."
+            },
+            "enabled": {
+                "name": "Enabled",
+                "description": "Whether the weekly timer should be on after saving."
+            }
+        }
+    },
+    "set_hws_weekly_schedule": {
+        "name": "Set hot water weekly schedule",
+        "description": "Replace the weekly schedule of a standalone hot water heat pump.",
+        "fields": {
+            "weekly_schedule": {
+                "name": "Weekly schedule",
+                "description": "List of days in the same shape as the weekly_schedule attribute of the water heater. Each day needs a weekday and a mode."
             }
         }
     }

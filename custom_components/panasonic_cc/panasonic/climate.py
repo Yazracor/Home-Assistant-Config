@@ -23,6 +23,7 @@ from ..const import (
     DEFAULT_USE_PANASONIC_PRESET_NAMES,
     DOMAIN,
 )
+from ..compat import NativeTemperatureCompat
 from .base import PanasonicDataEntity
 from .coordinator import PanasonicDeviceCoordinator
 from .const import (
@@ -53,9 +54,9 @@ def convert_operation_mode_to_hvac_mode(
             return HVACMode.COOL if iauto else HVACMode.HEAT_COOL
         case constants.OperationMode.Cool:
             return HVACMode.COOL
-        case constants.OperationMode.Dry:
+        case constants.OperationMode.Dry | constants.OperationMode.ClothesDrying:
             return HVACMode.DRY
-        case constants.OperationMode.Fan:
+        case constants.OperationMode.Fan | constants.OperationMode.NanoeStandAlone:
             return HVACMode.FAN_ONLY
         case constants.OperationMode.Heat:
             return HVACMode.HEAT
@@ -82,6 +83,13 @@ def convert_state_to_hvac_action(state: PanasonicDeviceParameters) -> HVACAction
     """Convert state to HVAC action."""
     if state.power == constants.Power.Off:
         return HVACAction.OFF
+
+    # These modes don't regulate towards the target temperature.
+    match state.mode:
+        case constants.OperationMode.ClothesDrying:
+            return HVACAction.DRYING
+        case constants.OperationMode.NanoeStandAlone:
+            return HVACAction.FAN
 
     target_temp = state.target_temperature
     inside_temp = state.inside_temperature
@@ -121,17 +129,16 @@ PANASONIC_CLIMATE_DESCRIPTION = PanasonicClimateEntityDescription(
 )
 
 
-class PanasonicClimateEntity(PanasonicDataEntity, ClimateEntity):
+class PanasonicClimateEntity(NativeTemperatureCompat, PanasonicDataEntity, ClimateEntity):
     """Representation of a Panasonic Climate Device."""
 
     entity_description: PanasonicClimateEntityDescription
 
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_min_temp = 16
     _attr_max_temp = 30
     _attr_supported_features = SUPPORT_FLAGS
-    _attr_fan_modes = [f.name for f in constants.FanSpeed]
     _attr_translation_key = "climate"
     _attr_hvac_mode = HVACMode.OFF
     _attr_hvac_action = None
@@ -168,10 +175,15 @@ class PanasonicClimateEntity(PanasonicDataEntity, ClimateEntity):
             PRESET_POWERFUL if use_panasonic_preset_names else PRESET_BOOST
         )
 
+        # Ducted/commercial (CAC) units may have fewer or no fan speeds.
+        self._attr_fan_modes = [f.name for f in device.supported_fan_speeds]
+        if not self._attr_fan_modes:
+            self._attr_supported_features &= ~ClimateEntityFeature.FAN_MODE
+
         preset_modes = [PRESET_NONE]
-        if device.features.quiet_mode:
+        if device.supports_quiet_mode:
             preset_modes.append(self._quiet_preset)
-        if device.features.powerful_mode:
+        if device.supports_powerful_mode:
             preset_modes.append(self._powerful_preset)
         if device.features.summer_house > 0:
             preset_modes.append(PRESET_8_15)
@@ -206,8 +218,16 @@ class PanasonicClimateEntity(PanasonicDataEntity, ClimateEntity):
         )
 
         self._set_temp_range()
-        self._attr_current_temperature = state.inside_temperature
-        self._attr_target_temperature = state.target_temperature
+        self._attr_native_current_temperature = state.inside_temperature
+        # Clothes drying runs with temperatureSet 0, which isn't a real setpoint.
+        self._attr_native_target_temperature = (
+            None
+            if state.mode == constants.OperationMode.ClothesDrying
+            else state.target_temperature
+        )
+        # Auto fan speed can depend on the current mode (CAC units in Fan mode).
+        if self._attr_fan_modes:
+            self._attr_fan_modes = [f.name for f in self.coordinator.device.supported_fan_speeds]
         self._attr_fan_mode = state.fan_speed.name
         self._attr_swing_mode = state.vertical_swing_mode.name
         if self.coordinator.device.has_horizontal_swing:
@@ -239,7 +259,7 @@ class PanasonicClimateEntity(PanasonicDataEntity, ClimateEntity):
             self._attr_hvac_mode = HVACMode.OFF
         default_preset = PRESET_NONE
         if builder.target_temperature:
-            self._attr_target_temperature = builder.target_temperature
+            self._attr_native_target_temperature = builder.target_temperature
             if builder.target_temperature > 15 and self._attr_preset_mode == PRESET_8_15:
                 self._attr_preset_mode = default_preset
             elif builder.target_temperature < 15 and self._attr_preset_mode != PRESET_8_15:

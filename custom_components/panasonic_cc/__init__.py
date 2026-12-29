@@ -4,21 +4,28 @@ from __future__ import annotations
 import logging
 
 from aio_panasonic_comfort_cloud import ApiClient
+from aio_panasonic_comfort_cloud.exceptions import (
+    AgreementNotAcceptedError,
+    RequestError,
+)
+from aiohttp import ClientConnectionError
 from homeassistant.components.persistent_notification import async_dismiss
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_integration
 
 from .const import (
+    CONF_AUTO_POWER_ON,
     CONF_DEVICE_FETCH_INTERVAL,
     CONF_ENABLE_DAILY_ENERGY_SENSOR,
     CONF_ENERGY_FETCH_INTERVAL,
     CONF_FORCE_ENABLE_NANOE,
     CONF_FORCE_OUTSIDE_SENSOR,
     CONF_USE_PANASONIC_PRESET_NAMES,
+    DEFAULT_AUTO_POWER_ON,
     DEFAULT_DEVICE_FETCH_INTERVAL,
     DEFAULT_ENABLE_DAILY_ENERGY_SENSOR,
     DEFAULT_ENERGY_FETCH_INTERVAL,
@@ -31,8 +38,21 @@ from .const import (
     STARTUP,
     COMPONENT_TYPES,
 )
+from .token_storage import (
+    async_migrate_legacy_token_file,
+    async_remove_token_file,
+    get_token_file,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _is_connection_error(err: Exception) -> bool:
+    """Return True if err is a network problem rather than an authentication one."""
+    if isinstance(err, RequestError) and err.args:
+        # The library wraps aiohttp errors from regular API calls in RequestError
+        err = err.args[0]
+    return isinstance(err, (ClientConnectionError, TimeoutError))
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -114,12 +134,32 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     username = entry.data[CONF_USERNAME]
     password = entry.data[CONF_PASSWORD]
 
+    auto_power_on = entry.options.get(CONF_AUTO_POWER_ON, DEFAULT_AUTO_POWER_ON)
+
     client = async_get_clientsession(hass)
-    api = ApiClient(username, password, client)
+    await async_migrate_legacy_token_file(hass, username)
+    api = ApiClient(
+        username,
+        password,
+        client,
+        token_file_name=get_token_file(hass, username),
+        auto_power_on=auto_power_on,
+    )
 
     try:
         await api.start_session()
+    except AgreementNotAcceptedError as err:
+        _LOGGER.error(
+            "Panasonic has updated its account agreements and they need to be "
+            "re-accepted. Please re-authenticate the integration to review and accept them."
+        )
+        raise ConfigEntryAuthFailed("Panasonic account agreements need to be accepted") from err
     except Exception as err:
+        if _is_connection_error(err):
+            reason = str(err) or type(err).__name__
+            raise ConfigEntryNotReady(
+                f"Unable to connect to Panasonic Comfort Cloud: {reason}"
+            ) from err
         error_msg = str(err).lower()
         if any(kw in error_msg for kw in ["401", "unauthorized", "authentication", "token", "expired"]):
             _LOGGER.error(
@@ -132,19 +172,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Dismiss any stale auth expired notification on successful setup
     async_dismiss(hass, NOTIFICATION_AUTH_EXPIRED)
 
-    devices = api.get_devices()
-
-    if not devices and not api.has_unknown_devices:
-        _LOGGER.error("Could not find any Panasonic Comfort Cloud Heat Pumps")
+    if not api.has_devices:
+        _LOGGER.error("Could not find any Panasonic Comfort Cloud Devices")
         return False
 
     # Set up Panasonic slice
     from .panasonic import async_setup_panasonic
-    data_coordinators, energy_coordinators = await async_setup_panasonic(hass, entry)
+    data_coordinators, energy_coordinators = await async_setup_panasonic(hass, entry, api)
 
-    # Set up Aquarea slice (if there are unknown devices)
+    # Set up Aquarea slice
     from .aquarea import async_setup_aquarea
     aquarea_coordinators = await async_setup_aquarea(hass, entry, api)
+
+    # Set up HWS slice
+    from .hws import async_setup_hws
+    hws_coordinators = await async_setup_hws(hass, entry, api)
 
     integration = await async_get_integration(hass, DOMAIN)
     _LOGGER.info(STARTUP, integration.version)
@@ -162,5 +204,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove a config entry."""
-    # Clean up any stored data if needed
-    pass
+    await async_remove_token_file(hass, entry.data[CONF_USERNAME])
