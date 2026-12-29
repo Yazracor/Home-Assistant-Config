@@ -104,7 +104,7 @@ sections:
       name: Küche Nebeneingang
     - entity: cover.eg_kueche_seite
       name: Küche Seite
-    - entity: media_player.kuche_kuche
+    - entity: media_player.homepod_kuche
       name: Homepod
     - entity: media_player.verstarker_wohnzimmer_zone2
       name: Wohnzimmer zone2
